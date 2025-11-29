@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Smart Air Monitoring",
+    "slug": "smart-air-monitoring",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#e0f2fe"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.smartairmonitoring.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#e0f2fe"
+      },
+      "package": "com.smartairmonitoring.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "5c512fa8-eabe-4da8-a1d0-dcf2996a45ee"
+      }
+    },
+    "owner": "andiai01"
+  }
+}

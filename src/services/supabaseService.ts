@@ -75,6 +75,105 @@ class SupabaseService {
     }
   }
 
+  // Get daily averages (for weekly/monthly view)
+  async getDailyAverages(days: number): Promise<SensorReading[]> {
+    try {
+      const now = new Date();
+      const past = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+      const { data, error } = await supabase
+        .from('sensor_data')
+        .select('*')
+        .gte('timestamp', past.toISOString())
+        .order('timestamp', { ascending: true });
+
+      if (error) throw error;
+      if (!data || data.length === 0) return [];
+
+      // Group by date and calculate averages
+      const dailyData: { [key: string]: SensorReading[] } = {};
+      
+      data.forEach((reading) => {
+        const date = new Date(reading.timestamp).toISOString().split('T')[0];
+        if (!dailyData[date]) {
+          dailyData[date] = [];
+        }
+        dailyData[date].push(reading);
+      });
+
+      // Calculate averages for each day
+      const averages: SensorReading[] = Object.keys(dailyData).map((date) => {
+        const readings = dailyData[date];
+        const avgCo = readings.reduce((sum, r) => sum + (r.co || 0), 0) / readings.length;
+        const avgCo2 = readings.reduce((sum, r) => sum + (r.co2 || 0), 0) / readings.length;
+        const avgPm25 = readings.reduce((sum, r) => sum + (r.pm25 || 0), 0) / readings.length;
+
+        return {
+          id: readings[0].id,
+          co: Math.round(avgCo * 10) / 10,
+          co2: Math.round(avgCo2 * 10) / 10,
+          pm25: Math.round(avgPm25 * 10) / 10,
+          timestamp: date + 'T12:00:00Z', // Use noon as representative time
+        };
+      });
+
+      return averages;
+    } catch (error) {
+      console.error('Error fetching daily averages:', error);
+      throw error;
+    }
+  }
+
+  // Get monthly averages
+  async getMonthlyAverages(months: number = 1): Promise<SensorReading[]> {
+    try {
+      const now = new Date();
+      const past = new Date(now.getTime() - months * 30 * 24 * 60 * 60 * 1000);
+
+      const { data, error } = await supabase
+        .from('sensor_data')
+        .select('*')
+        .gte('timestamp', past.toISOString())
+        .order('timestamp', { ascending: true });
+
+      if (error) throw error;
+      if (!data || data.length === 0) return [];
+
+      // Group by month and calculate averages
+      const monthlyData: { [key: string]: SensorReading[] } = {};
+      
+      data.forEach((reading) => {
+        const date = new Date(reading.timestamp);
+        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        if (!monthlyData[monthKey]) {
+          monthlyData[monthKey] = [];
+        }
+        monthlyData[monthKey].push(reading);
+      });
+
+      // Calculate averages for each month
+      const averages: SensorReading[] = Object.keys(monthlyData).map((monthKey) => {
+        const readings = monthlyData[monthKey];
+        const avgCo = readings.reduce((sum, r) => sum + (r.co || 0), 0) / readings.length;
+        const avgCo2 = readings.reduce((sum, r) => sum + (r.co2 || 0), 0) / readings.length;
+        const avgPm25 = readings.reduce((sum, r) => sum + (r.pm25 || 0), 0) / readings.length;
+
+        return {
+          id: readings[0].id,
+          co: Math.round(avgCo * 10) / 10,
+          co2: Math.round(avgCo2 * 10) / 10,
+          pm25: Math.round(avgPm25 * 10) / 10,
+          timestamp: monthKey + '-15T12:00:00Z', // Use mid-month as representative time
+        };
+      });
+
+      return averages;
+    } catch (error) {
+      console.error('Error fetching monthly averages:', error);
+      throw error;
+    }
+  }
+
   // Insert new sensor reading (optional, jika perlu insert dari mobile)
   async insertReading(co: number, co2: number, pm25: number): Promise<SensorReading | null> {
     try {

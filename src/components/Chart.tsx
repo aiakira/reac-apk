@@ -16,13 +16,23 @@ const Chart: React.FC<ChartProps> = ({ data, labels, color, title, yAxisSuffix =
     );
   }
 
+  // Calculate min and max for better scaling
+  const validData = data.filter(d => d !== null && d !== undefined && !isNaN(d));
+  const minValue = validData.length > 0 ? Math.min(...validData) : 0;
+  const maxValue = validData.length > 0 ? Math.max(...validData) : 100;
+  
+  // Add padding to min/max for better visualization
+  const padding = (maxValue - minValue) * 0.1 || 10;
+  const yAxisMin = Math.max(0, minValue - padding);
+  const yAxisMax = maxValue + padding;
+
   const chartConfig = {
     backgroundColor: '#ffffff',
     backgroundGradientFrom: '#ffffff',
     backgroundGradientTo: '#ffffff',
     backgroundGradientFromOpacity: 1,
     backgroundGradientToOpacity: 1,
-    decimalPlaces: 2,
+    decimalPlaces: 1,
     color: (opacity = 1) => color,
     labelColor: (opacity = 1) => '#94a3b8',
     style: {
@@ -43,11 +53,14 @@ const Chart: React.FC<ChartProps> = ({ data, labels, color, title, yAxisSuffix =
     },
   };
 
+  // Ensure we have valid data, replace null/undefined with 0
+  const cleanData = data.map(d => (d !== null && d !== undefined && !isNaN(d)) ? d : 0);
+
   const chartData = {
     labels: labels.length > 10 ? labels.filter((_, i) => i % 2 === 0) : labels,
     datasets: [
       {
-        data: data,
+        data: cleanData,
         color: (opacity = 1) => color,
         strokeWidth: 2.5,
       },
@@ -76,6 +89,7 @@ const Chart: React.FC<ChartProps> = ({ data, labels, color, title, yAxisSuffix =
           withHorizontalLabels={true}
           fromZero={false}
           segments={4}
+          yAxisInterval={1}
         />
       </View>
     </View>

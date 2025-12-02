@@ -4,6 +4,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import TabNavigator from './src/navigation/TabNavigator';
+import SplashScreen from './src/screens/SplashScreen';
 
 // Error Boundary Component
 class ErrorBoundary extends React.Component {
@@ -38,6 +39,7 @@ class ErrorBoundary extends React.Component {
 }
 
 export default function App() {
+    const [showSplash, setShowSplash] = useState(true);
     const [isReady, setIsReady] = useState(false);
 
     useEffect(() => {
@@ -46,7 +48,7 @@ export default function App() {
             try {
                 console.log('App initializing...');
                 // Add any initialization logic here
-                await new Promise(resolve => setTimeout(resolve, 1000));
+                await new Promise(resolve => setTimeout(resolve, 500));
                 console.log('App ready!');
                 setIsReady(true);
             } catch (error) {
@@ -58,20 +60,20 @@ export default function App() {
         prepare();
     }, []);
 
-    if (!isReady) {
-        return (
-            <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color="#3b82f6" />
-                <Text style={styles.loadingText}>Loading...</Text>
-            </View>
-        );
+    const handleSplashFinish = () => {
+        setShowSplash(false);
+    };
+
+    // Show splash screen with animation
+    if (showSplash || !isReady) {
+        return <SplashScreen onFinish={handleSplashFinish} />;
     }
 
     return (
         <ErrorBoundary>
             <SafeAreaProvider>
                 <NavigationContainer>
-                    <StatusBar style="dark" backgroundColor="#e0f2fe" />
+                    <StatusBar style="dark" backgroundColor="#f0f4ff" />
                     <TabNavigator />
                 </NavigationContainer>
             </SafeAreaProvider>
@@ -80,17 +82,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-    loadingContainer: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: '#e0f2fe',
-    },
-    loadingText: {
-        marginTop: 16,
-        fontSize: 16,
-        color: '#64748b',
-    },
+
     errorContainer: {
         flex: 1,
         justifyContent: 'center',

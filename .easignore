@@ -1,0 +1,55 @@
+# EAS Build Ignore
+# Files to exclude from EAS build upload
+
+# Documentation (tidak perlu di-upload)
+*.md
+BUILD_GUIDE.md
+BUILD_OPTIMIZATION.md
+CHANGELOG.md
+
+# Scripts
+*.bat
+setup_project.bat
+
+# Backup files
+*.backup.*
+
+# Test files
+*.test.js
+*.test.ts
+*.test.tsx
+__tests__/
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Temporary
+tmp/
+temp/
+
+# Git
+.git/
+.gitignore
+
+# Build artifacts (local)
+build/
+dist/
+
+# Expo
+.expo/
+.expo-shared/
+
+# Android specific (not needed in upload)
+android/app/build/
+android/.gradle/
+
+# Spec files (not needed in production)
+.kiro/

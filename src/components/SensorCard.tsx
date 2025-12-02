@@ -11,14 +11,16 @@ const SensorCard: React.FC<SensorCardProps> = ({
   icon,
   trend,
 }) => {
-  const statusColor = status === 'good' ? COLORS.STATUS_ACTIVE :
+  const statusColor = status === 'unknown' ? '#94a3b8' :
+                     status === 'good' ? COLORS.STATUS_ACTIVE :
                      status === 'warning' ? COLORS.STATUS_WARNING :
                      COLORS.STATUS_ERROR;
 
   const displayValue = value !== null ? value.toFixed(1) : '--';
+  const cardOpacity = status === 'unknown' ? 0.6 : 1;
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { opacity: cardOpacity }]}>
       <View style={styles.header}>
         <Text style={styles.title}>{title}</Text>
         {trend && (
@@ -35,6 +37,11 @@ const SensorCard: React.FC<SensorCardProps> = ({
         <Text style={styles.unit}>{unit}</Text>
       </View>
 
+      {status === 'unknown' && (
+        <View style={styles.unknownBadge}>
+          <Text style={styles.unknownText}>⚪ No Data</Text>
+        </View>
+      )}
       {status === 'warning' && (
         <View style={styles.warningBadge}>
           <Text style={styles.warningText}>⚠ Warning</Text>
@@ -52,16 +59,16 @@ const SensorCard: React.FC<SensorCardProps> = ({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.CARD_BACKGROUND,
-    borderRadius: 20,
+    borderRadius: 24,
     padding: 20,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: COLORS.CARD_BORDER,
-    shadowColor: COLORS.CARD_SHADOW,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 5,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+    shadowColor: 'rgba(139, 92, 246, 0.3)',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    elevation: 8,
   },
   header: {
     flexDirection: 'row',
@@ -115,6 +122,19 @@ const styles = StyleSheet.create({
   },
   dangerText: {
     color: COLORS.STATUS_ERROR,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  unknownBadge: {
+    marginTop: 8,
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    alignSelf: 'flex-start',
+  },
+  unknownText: {
+    color: '#64748b',
     fontSize: 12,
     fontWeight: '600',
   },

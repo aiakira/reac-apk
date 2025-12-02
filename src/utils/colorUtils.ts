@@ -1,48 +1,48 @@
-// Glassmorphism Color Theme - Light & Vibrant
+// Modern Vibrant Color Theme - Colorful & Eye-catching
 export const COLORS = {
-  // AQI Colors
-  AQI_GOOD: '#10b981', // Green
-  AQI_MODERATE: '#f59e0b', // Yellow
-  AQI_UNHEALTHY_SENSITIVE: '#f97316', // Orange
-  AQI_UNHEALTHY: '#ef4444', // Red
-  AQI_VERY_UNHEALTHY: '#a855f7', // Purple
+  // AQI Colors - More vibrant
+  AQI_GOOD: '#00d9a3', // Bright teal green
+  AQI_MODERATE: '#ffc107', // Bright yellow
+  AQI_UNHEALTHY_SENSITIVE: '#ff9800', // Vibrant orange
+  AQI_UNHEALTHY: '#ff5252', // Bright red
+  AQI_VERY_UNHEALTHY: '#b388ff', // Bright purple
 
-  // Status Colors
-  STATUS_ACTIVE: '#10b981', // Green
-  STATUS_INACTIVE: '#94a3b8', // Gray
-  STATUS_WARNING: '#f59e0b', // Yellow/Orange
-  STATUS_ERROR: '#ef4444', // Red
+  // Status Colors - More saturated
+  STATUS_ACTIVE: '#00e676', // Neon green
+  STATUS_INACTIVE: '#90a4ae', // Cool gray
+  STATUS_WARNING: '#ffab00', // Amber
+  STATUS_ERROR: '#ff5252', // Bright red
 
-  // Glassmorphism UI Colors
-  BACKGROUND: '#e0f2fe', // Light sky blue
-  BACKGROUND_GRADIENT_START: '#dbeafe', // Light blue
-  BACKGROUND_GRADIENT_END: '#e0e7ff', // Light indigo
+  // Modern UI Colors with gradients
+  BACKGROUND: '#f0f4ff', // Very light blue-purple
+  BACKGROUND_GRADIENT_START: '#e3f2fd', // Light blue
+  BACKGROUND_GRADIENT_END: '#f3e5f5', // Light purple
   
-  CARD_BACKGROUND: 'rgba(255, 255, 255, 0.7)', // White with transparency
-  CARD_BORDER: 'rgba(255, 255, 255, 0.3)', // Light border
-  CARD_SHADOW: 'rgba(0, 0, 0, 0.1)', // Subtle shadow
+  CARD_BACKGROUND: 'rgba(255, 255, 255, 0.85)', // More opaque white
+  CARD_BORDER: 'rgba(139, 92, 246, 0.15)', // Purple tint border
+  CARD_SHADOW: 'rgba(139, 92, 246, 0.08)', // Purple shadow
   
-  PRIMARY: '#3b82f6', // Bright blue
-  PRIMARY_LIGHT: '#60a5fa', // Light blue
-  ACCENT: '#8b5cf6', // Purple accent
+  PRIMARY: '#6366f1', // Vibrant indigo
+  PRIMARY_LIGHT: '#818cf8', // Light indigo
+  ACCENT: '#ec4899', // Hot pink accent
   
-  TEXT_PRIMARY: '#1e293b', // Dark slate
-  TEXT_SECONDARY: '#64748b', // Medium slate
-  TEXT_LIGHT: '#94a3b8', // Light slate
+  TEXT_PRIMARY: '#1e1b4b', // Deep indigo
+  TEXT_SECONDARY: '#6366f1', // Indigo
+  TEXT_LIGHT: '#a5b4fc', // Light indigo
   
-  BORDER: 'rgba(148, 163, 184, 0.2)', // Transparent border
+  BORDER: 'rgba(139, 92, 246, 0.12)', // Purple transparent border
   
-  // Glass effect colors
-  GLASS_WHITE: 'rgba(255, 255, 255, 0.8)',
-  GLASS_LIGHT: 'rgba(255, 255, 255, 0.6)',
-  GLASS_MEDIUM: 'rgba(255, 255, 255, 0.4)',
-  GLASS_DARK: 'rgba(255, 255, 255, 0.2)',
+  // Glass effect colors with color tints
+  GLASS_WHITE: 'rgba(255, 255, 255, 0.9)',
+  GLASS_LIGHT: 'rgba(255, 255, 255, 0.75)',
+  GLASS_MEDIUM: 'rgba(255, 255, 255, 0.5)',
+  GLASS_DARK: 'rgba(255, 255, 255, 0.3)',
 
-  // Alert Severity Colors
-  SEVERITY_LOW: '#10b981',
-  SEVERITY_MEDIUM: '#f59e0b',
-  SEVERITY_HIGH: '#f97316',
-  SEVERITY_CRITICAL: '#ef4444',
+  // Alert Severity Colors - More vibrant
+  SEVERITY_LOW: '#00e676',
+  SEVERITY_MEDIUM: '#ffab00',
+  SEVERITY_HIGH: '#ff6d00',
+  SEVERITY_CRITICAL: '#ff1744',
 };
 
 // Get AQI color based on value

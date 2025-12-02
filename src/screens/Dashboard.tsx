@@ -5,9 +5,10 @@ import {
   ScrollView,
   RefreshControl,
   StyleSheet,
+  TouchableOpacity,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import SensorCard from '../components/SensorCard';
-import StatusBadge from '../components/StatusBadge';
 import LoadingView from '../components/LoadingView';
 import ErrorView from '../components/ErrorView';
 import Chart from '../components/Chart';
@@ -15,17 +16,14 @@ import { SensorReading } from '../types';
 import supabaseService from '../services/supabaseService';
 import cacheService, { CACHE_KEYS } from '../services/cacheService';
 import { COLORS } from '../utils/colorUtils';
-import { formatTimestamp, isOlderThan } from '../utils/dateUtils';
-import { areAllMetricsNormal, hasAnyMetricExceeded } from '../utils/validationUtils';
+import { format } from 'date-fns';
 
 const Dashboard: React.FC = () => {
   const [sensorData, setSensorData] = useState<SensorReading | null>(null);
   const [historyData, setHistoryData] = useState<SensorReading[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [isFromCache, setIsFromCache] = useState<boolean>(false);
   const [refreshInterval, setRefreshInterval] = useState<NodeJS.Timeout | null>(null);
 
 
@@ -36,14 +34,12 @@ const Dashboard: React.FC = () => {
       setLoading(true);
     }
     setError(null);
-    setIsFromCache(false);
 
     try {
       const reading = await supabaseService.getLatest();
       
       if (reading) {
         setSensorData(reading);
-        setLastUpdated(new Date().toISOString());
         
         // Cache the data
         await cacheService.set(CACHE_KEYS.SENSOR_DATA, reading);
@@ -52,11 +48,11 @@ const Dashboard: React.FC = () => {
         setError('No sensor data available yet');
       }
 
-      // Fetch history data for charts
+      // Fetch history data for charts (7 days daily averages)
       try {
-        const history = await supabaseService.getHistory(20);
+        const history = await supabaseService.getDailyAverages(7);
         if (history && history.length > 0) {
-          setHistoryData(history.reverse()); // Reverse to show oldest first
+          setHistoryData(history); // Already in correct order (oldest first)
         }
       } catch (histErr) {
         console.log('Failed to fetch history data:', histErr);
@@ -69,11 +65,6 @@ const Dashboard: React.FC = () => {
       const cachedData = await cacheService.get<SensorReading>(CACHE_KEYS.SENSOR_DATA);
       if (cachedData) {
         setSensorData(cachedData);
-        setIsFromCache(true);
-        const cacheTimestamp = await cacheService.getTimestamp(CACHE_KEYS.SENSOR_DATA);
-        if (cacheTimestamp) {
-          setLastUpdated(new Date(cacheTimestamp).toISOString());
-        }
       } else {
         setError('Failed to load data. Please check your connection.');
       }
@@ -91,12 +82,12 @@ const Dashboard: React.FC = () => {
     fetchLatestData(false);
   }, [fetchLatestData]);
 
-  // Start auto-refresh (polling every 60 seconds)
+  // Start auto-refresh (polling every 10 seconds)
   const startAutoRefresh = useCallback(() => {
     const interval = setInterval(() => {
       console.log('Auto-refreshing data...');
       fetchLatestData(false);
-    }, 60000); // 60 seconds
+    }, 10000); // 10 seconds
 
     setRefreshInterval(interval);
   }, [fetchLatestData]);
@@ -118,6 +109,27 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     startAutoRefresh();
     return () => stopAutoRefresh();
+  }, [fetchLatestData]);
+
+  // Setup realtime subscription
+  useEffect(() => {
+    console.log('Setting up realtime subscription...');
+    
+    supabaseService.subscribeToSensorData(
+      (newReading) => {
+        console.log('New data received via realtime:', newReading);
+        // Update current sensor data
+        setSensorData(newReading);
+        
+        // Refresh history data to update charts
+        fetchLatestData(false);
+      }
+    );
+
+    return () => {
+      console.log('Cleaning up realtime subscription...');
+      supabaseService.unsubscribeFromSensorData();
+    };
   }, [fetchLatestData]);
 
   // Render loading state
@@ -157,12 +169,12 @@ const Dashboard: React.FC = () => {
     );
   }
 
-  // Check if data is stale
-  const isStale = sensorData && isOlderThan(sensorData.timestamp, 5);
-
-  // Check air quality status
-  const allMetricsNormal = sensorData ? areAllMetricsNormal(sensorData) : true;
-  const hasWarnings = sensorData ? hasAnyMetricExceeded(sensorData) : false;
+  // Check if any sensor has warning or danger status
+  const hasAlert = sensorData && (
+    (sensorData.co2 !== null && sensorData.co2 > 800) ||
+    (sensorData.co !== null && sensorData.co > 4) ||
+    (sensorData.pm25 !== null && sensorData.pm25 > 35)
+  );
 
   return (
     <View style={styles.container}>
@@ -176,51 +188,18 @@ const Dashboard: React.FC = () => {
           />
         }
       >
-        {/* Header */}
+        {/* Header with Notification Bell */}
         <View style={styles.header}>
           <Text style={styles.title}>Air Quality Monitor</Text>
-          {lastUpdated && (
-            <Text style={styles.lastUpdated}>
-              Last updated: {formatTimestamp(lastUpdated)}
-            </Text>
-          )}
+          <TouchableOpacity style={styles.notificationButton}>
+            <Ionicons 
+              name={hasAlert ? "notifications" : "notifications-outline"} 
+              size={28} 
+              color={hasAlert ? "#ff6b35" : COLORS.TEXT_PRIMARY} 
+            />
+            {hasAlert && <View style={styles.notificationDot} />}
+          </TouchableOpacity>
         </View>
-
-        {/* Cache indicator */}
-        {isFromCache && (
-          <View style={styles.cacheBanner}>
-            <Text style={styles.cacheText}>📱 Showing cached data</Text>
-          </View>
-        )}
-
-        {/* Stale data warning */}
-        {isStale && (
-          <View style={styles.warningBanner}>
-            <Text style={styles.warningText}>⚠️ Data is older than 5 minutes</Text>
-          </View>
-        )}
-
-
-
-        {/* Status banner */}
-        {sensorData && (
-          <View style={styles.statusContainer}>
-            {allMetricsNormal ? (
-              <StatusBadge status="active" text="Good Air Quality" />
-            ) : (
-              <StatusBadge status="warning" text="Air Quality Alert" />
-            )}
-          </View>
-        )}
-
-        {/* Alert banner */}
-        {hasWarnings && (
-          <View style={styles.alertBanner}>
-            <Text style={styles.alertText}>
-              ⚠️ Some metrics exceed recommended thresholds
-            </Text>
-          </View>
-        )}
 
         {/* Sensor cards */}
         {sensorData && (
@@ -230,7 +209,7 @@ const Dashboard: React.FC = () => {
               value={sensorData.co2}
               unit="ppm"
               status={
-                sensorData.co2 === null ? 'good' :
+                sensorData.co2 === null ? 'unknown' :
                 sensorData.co2 > 1000 ? 'danger' :
                 sensorData.co2 > 800 ? 'warning' : 'good'
               }
@@ -241,7 +220,7 @@ const Dashboard: React.FC = () => {
               value={sensorData.co}
               unit="ppm"
               status={
-                sensorData.co === null ? 'good' :
+                sensorData.co === null ? 'unknown' :
                 sensorData.co > 9 ? 'danger' :
                 sensorData.co > 4 ? 'warning' : 'good'
               }
@@ -252,43 +231,52 @@ const Dashboard: React.FC = () => {
               value={sensorData.pm25}
               unit="µg/m³"
               status={
-                sensorData.pm25 === null ? 'good' :
+                sensorData.pm25 === null ? 'unknown' :
                 sensorData.pm25 > 50 ? 'danger' :
                 sensorData.pm25 > 35 ? 'warning' : 'good'
               }
             />
 
-            {/* Charts */}
+            {/* Charts - 7 Days Daily Averages */}
             {historyData && historyData.length > 0 && (
               <>
                 <View style={styles.chartSection}>
-                  <Text style={styles.chartTitle}>CO₂ Trend (Last 20 readings)</Text>
+                  <Text style={styles.chartTitle}>CO₂</Text>
                   <Chart
                     data={historyData.map(d => d?.co2 || 0)}
-                    labels={historyData.map((d, i) => `${i + 1}`)}
-                    color="#f59e0b"
+                    labels={historyData.map(d => {
+                      const date = new Date(d.timestamp);
+                      return format(date, 'MMM dd');
+                    })}
+                    color="#6366f1"
                     title=""
                     yAxisSuffix=" ppm"
                   />
                 </View>
 
                 <View style={styles.chartSection}>
-                  <Text style={styles.chartTitle}>CO Trend (Last 20 readings)</Text>
+                  <Text style={styles.chartTitle}>CO</Text>
                   <Chart
                     data={historyData.map(d => d?.co || 0)}
-                    labels={historyData.map((d, i) => `${i + 1}`)}
-                    color="#ef4444"
+                    labels={historyData.map(d => {
+                      const date = new Date(d.timestamp);
+                      return format(date, 'MMM dd');
+                    })}
+                    color="#ec4899"
                     title=""
                     yAxisSuffix=" ppm"
                   />
                 </View>
 
                 <View style={styles.chartSection}>
-                  <Text style={styles.chartTitle}>PM2.5 Trend (Last 20 readings)</Text>
+                  <Text style={styles.chartTitle}>PM2.5</Text>
                   <Chart
                     data={historyData.map(d => d?.pm25 || 0)}
-                    labels={historyData.map((d, i) => `${i + 1}`)}
-                    color="#a855f7"
+                    labels={historyData.map(d => {
+                      const date = new Date(d.timestamp);
+                      return format(date, 'MMM dd');
+                    })}
+                    color="#8b5cf6"
                     title=""
                     yAxisSuffix=" µg/m³"
                   />
@@ -311,67 +299,56 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     padding: 20,
     paddingTop: 40,
     backgroundColor: COLORS.GLASS_LIGHT,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+    shadowColor: 'rgba(139, 92, 246, 0.3)',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 8,
   },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
     color: COLORS.TEXT_PRIMARY,
-    marginBottom: 4,
+    flex: 1,
   },
-  lastUpdated: {
-    fontSize: 13,
-    color: COLORS.TEXT_SECONDARY,
-  },
-  cacheBanner: {
-    backgroundColor: COLORS.GLASS_MEDIUM,
-    padding: 14,
-    marginHorizontal: 16,
-    marginBottom: 12,
-    borderRadius: 16,
+  notificationButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: COLORS.CARD_BACKGROUND,
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
     borderWidth: 1,
-    borderColor: COLORS.PRIMARY_LIGHT + '40',
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+    shadowColor: 'rgba(139, 92, 246, 0.3)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
   },
-  cacheText: {
-    color: COLORS.PRIMARY,
-    fontSize: 14,
-    textAlign: 'center',
-    fontWeight: '600',
+  notificationDot: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#ff6b35',
+    borderWidth: 2,
+    borderColor: COLORS.GLASS_LIGHT,
   },
-  warningBanner: {
-    backgroundColor: COLORS.GLASS_MEDIUM,
-    padding: 14,
-    marginHorizontal: 16,
-    marginBottom: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.STATUS_WARNING + '40',
-  },
-  warningText: {
-    color: COLORS.STATUS_WARNING,
-    fontSize: 14,
-    textAlign: 'center',
-    fontWeight: '600',
-  },
-  alertBanner: {
-    backgroundColor: COLORS.GLASS_MEDIUM,
-    padding: 14,
-    marginHorizontal: 16,
-    marginBottom: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.STATUS_ERROR + '40',
-  },
-  alertText: {
-    color: COLORS.STATUS_ERROR,
-    fontSize: 14,
-    textAlign: 'center',
-    fontWeight: '600',
-  },
+
   deviceSelector: {
     marginHorizontal: 16,
     marginBottom: 16,

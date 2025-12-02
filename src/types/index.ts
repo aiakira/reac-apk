@@ -115,7 +115,7 @@ export interface SensorCardProps {
   title: string;
   value: number | null;
   unit: string;
-  status: 'good' | 'warning' | 'danger';
+  status: 'good' | 'warning' | 'danger' | 'unknown';
   icon?: string;
   trend?: 'up' | 'down' | 'stable';
 }

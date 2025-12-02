@@ -11,10 +11,13 @@ import { SensorReading } from '../types';
 import supabaseService from '../services/supabaseService';
 import LoadingView from '../components/LoadingView';
 import ErrorView from '../components/ErrorView';
+import Chart from '../components/Chart';
 import { COLORS } from '../utils/colorUtils';
 import { formatTimestamp, formatTime } from '../utils/dateUtils';
+import { format, subDays, subWeeks, subMonths } from 'date-fns';
 
-type IntervalType = '1h' | '6h' | '1d';
+type IntervalType = '1h' | '6h' | '1d' | '7d' | '30d';
+type DatePreset = 'today' | 'yesterday' | 'lastWeek' | 'lastMonth' | 'custom';
 
 const History: React.FC = () => {
   const [historyData, setHistoryData] = useState<SensorReading[]>([]);
@@ -23,6 +26,34 @@ const History: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [selectedMetric, setSelectedMetric] = useState<'co2' | 'co' | 'pm25'>('co2');
+  const [datePreset, setDatePreset] = useState<DatePreset>('today');
+  const [customDate, setCustomDate] = useState<Date>(new Date());
+
+  // Get date range based on preset
+  const getDateRange = useCallback(() => {
+    const now = new Date();
+    let targetDate = now;
+
+    switch (datePreset) {
+      case 'today':
+        targetDate = now;
+        break;
+      case 'yesterday':
+        targetDate = subDays(now, 1);
+        break;
+      case 'lastWeek':
+        targetDate = subWeeks(now, 1);
+        break;
+      case 'lastMonth':
+        targetDate = subMonths(now, 1);
+        break;
+      case 'custom':
+        targetDate = customDate;
+        break;
+    }
+
+    return targetDate;
+  }, [datePreset, customDate]);
 
   // Fetch history data
   const fetchHistory = useCallback(async (showLoading = true) => {
@@ -33,6 +64,7 @@ const History: React.FC = () => {
 
     try {
       let data: SensorReading[] = [];
+      const targetDate = getDateRange();
       
       // Get data based on interval
       if (interval === '1h') {
@@ -41,6 +73,12 @@ const History: React.FC = () => {
         data = await supabaseService.getHistoryByTimeRange(6);
       } else if (interval === '1d') {
         data = await supabaseService.getHistoryByTimeRange(24);
+      } else if (interval === '7d') {
+        // Get daily averages for 7 days from target date
+        data = await supabaseService.getDailyAverages(7);
+      } else if (interval === '30d') {
+        // Get daily averages for 30 days from target date
+        data = await supabaseService.getDailyAverages(30);
       }
       
       setHistoryData(data);
@@ -51,7 +89,7 @@ const History: React.FC = () => {
       setLoading(false);
       setIsRefreshing(false);
     }
-  }, [interval]);
+  }, [interval, getDateRange]);
 
   // Handle refresh
   const handleRefresh = useCallback(() => {
@@ -62,7 +100,7 @@ const History: React.FC = () => {
   // Initial load
   useEffect(() => {
     fetchHistory();
-  }, [interval]);
+  }, [interval, datePreset, customDate]);
 
   // Calculate statistics
   const getStatistics = () => {
@@ -94,11 +132,11 @@ const History: React.FC = () => {
   const getMetricInfo = () => {
     switch (selectedMetric) {
       case 'co2':
-        return { title: 'CO₂', unit: 'ppm', color: '#f59e0b', threshold: 1000 };
+        return { title: 'CO₂', unit: 'ppm', color: '#6366f1', threshold: 1000 };
       case 'co':
-        return { title: 'CO', unit: 'ppm', color: '#ef4444', threshold: 9 };
+        return { title: 'CO', unit: 'ppm', color: '#ec4899', threshold: 9 };
       case 'pm25':
-        return { title: 'PM2.5', unit: 'µg/m³', color: '#a855f7', threshold: 50 };
+        return { title: 'PM2.5', unit: 'µg/m³', color: '#8b5cf6', threshold: 50 };
     }
   };
 
@@ -130,139 +168,173 @@ const History: React.FC = () => {
           <Text style={styles.subtitle}>View historical sensor readings</Text>
         </View>
 
-        {/* Interval selector */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Time Range:</Text>
-          <View style={styles.buttonGroup}>
-            <TouchableOpacity
-              style={[styles.intervalButton, interval === '1h' && styles.intervalButtonActive]}
-              onPress={() => setInterval('1h')}
-            >
-              <Text style={[styles.intervalText, interval === '1h' && styles.intervalTextActive]}>
-                1 Hour
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.intervalButton, interval === '6h' && styles.intervalButtonActive]}
-              onPress={() => setInterval('6h')}
-            >
-              <Text style={[styles.intervalText, interval === '6h' && styles.intervalTextActive]}>
-                6 Hours
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.intervalButton, interval === '1d' && styles.intervalButtonActive]}
-              onPress={() => setInterval('1d')}
-            >
-              <Text style={[styles.intervalText, interval === '1d' && styles.intervalTextActive]}>
-                1 Day
-              </Text>
-            </TouchableOpacity>
+        {/* Filter Section - Simplified */}
+        <View style={styles.filterSection}>
+          {/* Time Range - Horizontal Scroll */}
+          <View style={styles.filterRow}>
+            <Text style={styles.filterLabel}>⏱️</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
+              <TouchableOpacity
+                style={[styles.chipButton, interval === '1h' && styles.chipButtonActive]}
+                onPress={() => setInterval('1h')}
+              >
+                <Text style={[styles.chipText, interval === '1h' && styles.chipTextActive]}>1h</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.chipButton, interval === '6h' && styles.chipButtonActive]}
+                onPress={() => setInterval('6h')}
+              >
+                <Text style={[styles.chipText, interval === '6h' && styles.chipTextActive]}>6h</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.chipButton, interval === '1d' && styles.chipButtonActive]}
+                onPress={() => setInterval('1d')}
+              >
+                <Text style={[styles.chipText, interval === '1d' && styles.chipTextActive]}>1d</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.chipButton, interval === '7d' && styles.chipButtonActive]}
+                onPress={() => setInterval('7d')}
+              >
+                <Text style={[styles.chipText, interval === '7d' && styles.chipTextActive]}>7d</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.chipButton, interval === '30d' && styles.chipButtonActive]}
+                onPress={() => setInterval('30d')}
+              >
+                <Text style={[styles.chipText, interval === '30d' && styles.chipTextActive]}>30d</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+
+          {/* Metric Selector - Horizontal */}
+          <View style={styles.filterRow}>
+            <Text style={styles.filterLabel}>📊</Text>
+            <View style={styles.metricChips}>
+              <TouchableOpacity
+                style={[styles.metricChip, selectedMetric === 'co2' && styles.metricChipCO2]}
+                onPress={() => setSelectedMetric('co2')}
+              >
+                <Text style={[styles.chipText, selectedMetric === 'co2' && styles.chipTextActive]}>
+                  CO₂
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.metricChip, selectedMetric === 'co' && styles.metricChipCO]}
+                onPress={() => setSelectedMetric('co')}
+              >
+                <Text style={[styles.chipText, selectedMetric === 'co' && styles.chipTextActive]}>
+                  CO
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.metricChip, selectedMetric === 'pm25' && styles.metricChipPM25]}
+                onPress={() => setSelectedMetric('pm25')}
+              >
+                <Text style={[styles.chipText, selectedMetric === 'pm25' && styles.chipTextActive]}>
+                  PM2.5
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
 
-        {/* Metric selector */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Select Metric:</Text>
-          <View style={styles.metricButtons}>
-            <TouchableOpacity
-              style={[
-                styles.metricButton,
-                selectedMetric === 'co2' && { backgroundColor: '#f59e0b' },
-              ]}
-              onPress={() => setSelectedMetric('co2')}
-            >
-              <Text
-                style={[
-                  styles.metricButtonText,
-                  selectedMetric === 'co2' && styles.metricButtonTextActive,
-                ]}
-              >
-                CO₂
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.metricButton,
-                selectedMetric === 'co' && { backgroundColor: '#ef4444' },
-              ]}
-              onPress={() => setSelectedMetric('co')}
-            >
-              <Text
-                style={[
-                  styles.metricButtonText,
-                  selectedMetric === 'co' && styles.metricButtonTextActive,
-                ]}
-              >
-                CO
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.metricButton,
-                selectedMetric === 'pm25' && { backgroundColor: '#a855f7' },
-              ]}
-              onPress={() => setSelectedMetric('pm25')}
-            >
-              <Text
-                style={[
-                  styles.metricButtonText,
-                  selectedMetric === 'pm25' && styles.metricButtonTextActive,
-                ]}
-              >
-                PM2.5
-              </Text>
-            </TouchableOpacity>
+        {/* Statistics Section */}
+        <View style={styles.statsSection}>
+          <Text style={styles.statsSectionTitle}>📊 Statistics</Text>
+          {stats && (
+            <View style={styles.statsContainer}>
+                <View style={styles.statCard}>
+                <Text style={styles.statLabel}>Latest</Text>
+                <Text style={[styles.statValue, { color: metricInfo.color }]}>
+                  {stats.latest.toFixed(1)}
+                </Text>
+                <Text style={styles.statUnit}>{metricInfo.unit}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel}>Average</Text>
+                <Text style={[styles.statValue, { color: metricInfo.color }]}>
+                  {stats.avg.toFixed(1)}
+                </Text>
+                <Text style={styles.statUnit}>{metricInfo.unit}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel}>Max</Text>
+                <Text style={[styles.statValue, { color: metricInfo.color }]}>
+                  {stats.max.toFixed(1)}
+                </Text>
+                <Text style={styles.statUnit}>{metricInfo.unit}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel}>Min</Text>
+                <Text style={[styles.statValue, { color: metricInfo.color }]}>
+                  {stats.min.toFixed(1)}
+                </Text>
+                <Text style={styles.statUnit}>{metricInfo.unit}</Text>
+              </View>
+            </View>
+          )}
+
+          {/* Threshold Info */}
+          <View style={styles.thresholdCard}>
+            <Text style={styles.thresholdLabel}>⚠️ Warning Threshold</Text>
+            <Text style={styles.thresholdValue}>
+              {metricInfo.threshold} {metricInfo.unit}
+            </Text>
           </View>
         </View>
 
-        {/* Statistics Cards */}
-        {stats && (
-          <View style={styles.statsContainer}>
-            <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Latest</Text>
-              <Text style={[styles.statValue, { color: metricInfo.color }]}>
-                {stats.latest.toFixed(1)}
-              </Text>
-              <Text style={styles.statUnit}>{metricInfo.unit}</Text>
+        {/* Chart */}
+        {historyData.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>
+              {metricInfo.title} Trend Chart
+            </Text>
+            <View style={styles.chartContainer}>
+              <Chart
+                data={historyData.map(d => d[selectedMetric] || 0)}
+                labels={historyData.map((d) => {
+                  if (interval === '7d' || interval === '30d') {
+                    // Show date for weekly/monthly
+                    const date = new Date(d.timestamp);
+                    return format(date, 'MMM dd');
+                  } else {
+                    // Show time for hourly/daily
+                    return formatTime(d.timestamp);
+                  }
+                })}
+                color={metricInfo.color}
+                title=""
+                yAxisSuffix={` ${metricInfo.unit}`}
+              />
             </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Average</Text>
-              <Text style={[styles.statValue, { color: metricInfo.color }]}>
-                {stats.avg.toFixed(1)}
+          </View>
+        ) : (
+          <View style={styles.section}>
+            <View style={styles.noDataChart}>
+              <Text style={styles.noDataChartIcon}>📊</Text>
+              <Text style={styles.noDataChartText}>
+                No {metricInfo.title} data found for this period
               </Text>
-              <Text style={styles.statUnit}>{metricInfo.unit}</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Max</Text>
-              <Text style={[styles.statValue, { color: metricInfo.color }]}>
-                {stats.max.toFixed(1)}
+              <Text style={styles.noDataChartSubtext}>
+                Try selecting a different time range or check your database connection
               </Text>
-              <Text style={styles.statUnit}>{metricInfo.unit}</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Min</Text>
-              <Text style={[styles.statValue, { color: metricInfo.color }]}>
-                {stats.min.toFixed(1)}
-              </Text>
-              <Text style={styles.statUnit}>{metricInfo.unit}</Text>
             </View>
           </View>
         )}
 
-        {/* Threshold Info */}
-        <View style={styles.thresholdCard}>
-          <Text style={styles.thresholdLabel}>⚠️ Warning Threshold</Text>
-          <Text style={styles.thresholdValue}>
-            {metricInfo.threshold} {metricInfo.unit}
-          </Text>
-        </View>
-
         {/* Data List */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>
-            Recent Readings ({historyData.length} records)
+            {interval === '7d' || interval === '30d' 
+              ? `Daily Averages (${historyData.length} days)` 
+              : `Recent Readings (${historyData.length} records)`}
           </Text>
+          {(interval === '7d' || interval === '30d') && (
+            <Text style={styles.averageNote}>
+              📊 Showing daily average values
+            </Text>
+          )}
           {historyData.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyIcon}>📊</Text>
@@ -282,12 +354,23 @@ const History: React.FC = () => {
                   ]}
                 >
                   <View style={styles.dataLeft}>
-                    <Text style={styles.dataTime}>
-                      {formatTime(reading.timestamp)}
-                    </Text>
-                    <Text style={styles.dataDate}>
-                      {formatTimestamp(reading.timestamp).split(' ')[0]}
-                    </Text>
+                    {interval === '7d' || interval === '30d' ? (
+                      <>
+                        <Text style={styles.dataTime}>
+                          {format(new Date(reading.timestamp), 'MMM dd, yyyy')}
+                        </Text>
+                        <Text style={styles.dataDate}>Daily Avg</Text>
+                      </>
+                    ) : (
+                      <>
+                        <Text style={styles.dataTime}>
+                          {formatTime(reading.timestamp)}
+                        </Text>
+                        <Text style={styles.dataDate}>
+                          {format(new Date(reading.timestamp), 'dd MMM yyyy')}
+                        </Text>
+                      </>
+                    )}
                   </View>
                   <View style={styles.dataRight}>
                     <Text
@@ -341,8 +424,102 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 16,
   },
-  sectionLabel: {
+  filterSection: {
+    backgroundColor: COLORS.CARD_BACKGROUND,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderRadius: 16,
+    padding: 12,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+    shadowColor: 'rgba(139, 92, 246, 0.3)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  filterLabel: {
+    fontSize: 20,
+  },
+  filterScroll: {
+    flex: 1,
+  },
+  chipButton: {
+    backgroundColor: COLORS.BACKGROUND,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: COLORS.BORDER,
+  },
+  chipButtonActive: {
+    backgroundColor: COLORS.PRIMARY,
+    borderColor: COLORS.PRIMARY,
+  },
+  chipText: {
     fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.TEXT_SECONDARY,
+  },
+  chipTextActive: {
+    color: COLORS.TEXT_PRIMARY,
+  },
+  metricChips: {
+    flexDirection: 'row',
+    gap: 8,
+    flex: 1,
+  },
+  metricChip: {
+    flex: 1,
+    backgroundColor: COLORS.BACKGROUND,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.BORDER,
+  },
+  metricChipCO2: {
+    backgroundColor: '#6366f1',
+    borderColor: '#6366f1',
+  },
+  metricChipCO: {
+    backgroundColor: '#ec4899',
+    borderColor: '#ec4899',
+  },
+  metricChipPM25: {
+    backgroundColor: '#8b5cf6',
+    borderColor: '#8b5cf6',
+  },
+  statsSection: {
+    backgroundColor: COLORS.CARD_BACKGROUND,
+    marginHorizontal: 16,
+    marginBottom: 20,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+    shadowColor: 'rgba(139, 92, 246, 0.3)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  statsSectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: COLORS.TEXT_PRIMARY,
+    marginBottom: 16,
+  },
+  sectionLabel: {
+    fontSize: 13,
     color: COLORS.TEXT_SECONDARY,
     marginBottom: 8,
     fontWeight: '600',
@@ -397,9 +574,8 @@ const styles = StyleSheet.create({
   },
   statsContainer: {
     flexDirection: 'row',
-    paddingHorizontal: 16,
     gap: 8,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   statCard: {
     flex: 1,
@@ -426,14 +602,14 @@ const styles = StyleSheet.create({
     color: COLORS.TEXT_SECONDARY,
   },
   thresholdCard: {
-    marginHorizontal: 16,
-    marginBottom: 16,
     backgroundColor: COLORS.STATUS_WARNING + '20',
     padding: 12,
     borderRadius: 8,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.STATUS_WARNING + '40',
   },
   thresholdLabel: {
     fontSize: 12,
@@ -451,10 +627,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: COLORS.CARD_BACKGROUND,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: COLORS.BORDER,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+    shadowColor: 'rgba(139, 92, 246, 0.2)',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 3,
   },
   dataRowWarning: {
     borderColor: COLORS.STATUS_ERROR,
@@ -511,6 +692,84 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 16,
     color: COLORS.TEXT_SECONDARY,
+  },
+  chartContainer: {
+    backgroundColor: COLORS.CARD_BACKGROUND,
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+    shadowColor: 'rgba(139, 92, 246, 0.3)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  averageNote: {
+    fontSize: 12,
+    color: COLORS.PRIMARY,
+    marginTop: 4,
+    fontStyle: 'italic',
+  },
+  presetButton: {
+    flex: 1,
+    backgroundColor: COLORS.CARD_BACKGROUND,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: COLORS.BORDER,
+  },
+  presetButtonActive: {
+    backgroundColor: COLORS.PRIMARY,
+    borderColor: COLORS.PRIMARY,
+  },
+  presetText: {
+    color: COLORS.TEXT_SECONDARY,
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  presetTextActive: {
+    color: COLORS.TEXT_PRIMARY,
+  },
+  dateInfo: {
+    marginTop: 12,
+    backgroundColor: COLORS.PRIMARY + '20',
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: COLORS.PRIMARY + '40',
+  },
+  dateInfoText: {
+    fontSize: 13,
+    color: COLORS.PRIMARY,
+    textAlign: 'center',
+    fontWeight: '600',
+  },
+  noDataChart: {
+    backgroundColor: COLORS.CARD_BACKGROUND,
+    borderRadius: 12,
+    padding: 32,
+    borderWidth: 1,
+    borderColor: COLORS.BORDER,
+    alignItems: 'center',
+  },
+  noDataChartIcon: {
+    fontSize: 48,
+    marginBottom: 12,
+  },
+  noDataChartText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.TEXT_PRIMARY,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  noDataChartSubtext: {
+    fontSize: 13,
+    color: COLORS.TEXT_SECONDARY,
+    textAlign: 'center',
   },
 });
 
